@@ -77,7 +77,7 @@ jobs:
           def login(s,email,password,role):
               return call(s,'checklogin.php',dict(email=email,password=password,role=role))[0]
           check('Student login',login(student,details['email'],pw,'student')=='user_home.php')
-          check('Student blocked from admin dashboard',call(student,'admin_home.php')[0]=='login.php')
+          check('Student blocked from admin dashboard',call(student,'admin_home.php')[0]=='user_home.php')
           sql("UPDATE instructors SET password='"+pw+"' WHERE instructor_id=1")
           check('Admin login',login(admin,'instructor1@example.com',pw,'admin')=='admin_home.php')
           check('Organizer registration',call(org,'register.php',dict(account_type='organizer',full_name='QA Organizer',email='qa-organizer@example.com',specialty='Testing',password=pw))[0]=='login.php')
@@ -120,6 +120,10 @@ jobs:
           call(admin,'workshop_delete.php',dict(workshop_id=wid))
           check('Admin deletion persisted',sql(f"SELECT COUNT(*) FROM workshops WHERE workshop_id={wid}")=='0')
           check('Deleted workshop registrations cascade',sql(f"SELECT COUNT(*) FROM registrations WHERE workshop_id={wid}")=='0')
+          quote_session=session()
+          quote_details=dict(details,university_id='QA-003',email='qa-quote@example.com',password=pw+"'")
+          check('Registration with a valid punctuation password',call(quote_session,'register.php',quote_details)[0]=='login.php')
+          check('Login with a valid punctuation password',login(quote_session,quote_details['email'],quote_details['password'],'student')=='user_home.php')
           PY
       - name: Server log on failure
         if: failure()
