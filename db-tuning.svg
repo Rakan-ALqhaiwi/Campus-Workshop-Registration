@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#153d3d"/>
+      <stop offset="100%" stop-color="#2b625c"/>
+    </linearGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#ffffff" fill-opacity="0.07"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect width="800" height="450" fill="url(#dots)"/>
+  <circle cx="710" cy="70" r="150" fill="#f4b34d" fill-opacity="0.09"/>
+  <circle cx="90" cy="400" r="140" fill="#ffffff" fill-opacity="0.05"/>
+  <g transform="translate(332, 118)">
+    <rect x="36" y="34" width="12" height="24" rx="3" fill="#fffdf7" fill-opacity=".8"/><rect x="62" y="20" width="12" height="38" rx="3" fill="#f4b34d"/><rect x="88" y="8" width="12" height="50" rx="3" fill="#fffdf7"/><polyline points="38,28 66,14 96,4" fill="none" stroke="#f4b34d" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <text x="400" y="275" text-anchor="middle" font-family="Montserrat, Segoe UI, Arial, sans-serif" font-size="56" font-weight="900" letter-spacing="1.5" fill="#fffdf7">DB TUNING</text>
+  <rect x="290" y="305" width="220" height="38" rx="19" fill="#f4b34d" fill-opacity="0.16" stroke="#f4b34d" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="400" y="330" text-anchor="middle" font-family="Montserrat, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" letter-spacing="2" fill="#f4b34d">DATABASES</text>
+</svg>

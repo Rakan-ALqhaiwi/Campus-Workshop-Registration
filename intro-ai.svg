@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#123836"/>
+      <stop offset="100%" stop-color="#235763"/>
+    </linearGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#ffffff" fill-opacity="0.07"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect width="800" height="450" fill="url(#dots)"/>
+  <circle cx="710" cy="70" r="150" fill="#f4b34d" fill-opacity="0.09"/>
+  <circle cx="90" cy="400" r="140" fill="#ffffff" fill-opacity="0.05"/>
+  <g transform="translate(332, 118)">
+    <circle cx="38" cy="18" r="7" fill="#f4b34d"/><circle cx="38" cy="46" r="7" fill="#fffdf7"/><circle cx="68" cy="32" r="9" fill="#f4b34d"/><circle cx="98" cy="18" r="7" fill="#fffdf7"/><circle cx="98" cy="46" r="7" fill="#f4b34d"/><line x1="44" y1="21" x2="60" y2="29" stroke="#fffdf7" stroke-opacity=".75" stroke-width="3"/><line x1="44" y1="43" x2="60" y2="35" stroke="#fffdf7" stroke-opacity=".75" stroke-width="3"/><line x1="76" y1="29" x2="92" y2="21" stroke="#fffdf7" stroke-opacity=".75" stroke-width="3"/><line x1="76" y1="35" x2="92" y2="43" stroke="#fffdf7" stroke-opacity=".75" stroke-width="3"/>
+  </g>
+  <text x="400" y="275" text-anchor="middle" font-family="Montserrat, Segoe UI, Arial, sans-serif" font-size="56" font-weight="900" letter-spacing="1.5" fill="#fffdf7">INTRO TO AI</text>
+  <rect x="230" y="305" width="340" height="38" rx="19" fill="#f4b34d" fill-opacity="0.16" stroke="#f4b34d" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="400" y="330" text-anchor="middle" font-family="Montserrat, Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" letter-spacing="2" fill="#f4b34d">ARTIFICIAL INTELLIGENCE</text>
+</svg>
