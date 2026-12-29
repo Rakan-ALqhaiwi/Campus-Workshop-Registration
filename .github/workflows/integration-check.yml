@@ -1,0 +1,126 @@
+name: Isolated PHP MySQL integration check
+on:
+  push:
+    branches: ['qa/integration-check']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-local-db-only
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: ci-local-db-only
+      DB_NAME: campus_workshop_db
+      MYSQL_PWD: ci-local-db-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare runtime and synthetic database
+        run: |
+          if ! php -r 'exit(extension_loaded("mysqli") ? 0 : 1);' || ! command -v mysql; then
+            sudo apt-get update
+            sudo apt-get install -y php-cli php-mysql mysql-client
+          fi
+          php -v
+          find . -name '*.php' -exec php -l {} \;
+          mysql -h127.0.0.1 -uroot < database/install.sql
+          php -S 127.0.0.1:8080 > /tmp/campus-php.log 2>&1 &
+          sleep 2
+      - name: Exercise HTTP and verify persisted MySQL records
+        run: |
+          python3 - <<'PY'
+          import datetime, http.cookiejar, subprocess, urllib.parse, urllib.request
+          import urllib.error, secrets
+          base = 'http://127.0.0.1:8080/'
+          def session():
+              return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          def call(s, path, data=None, multipart=False):
+              headers = {}
+              if multipart:
+                  b = 'QAFormBoundary123'
+                  text = ''.join('--'+b+'\r\nContent-Disposition: form-data; name="'+k+'"\r\n\r\n'+str(v)+'\r\n' for k,v in data.items())
+                  text += '--'+b+'\r\nContent-Disposition: form-data; name="image"; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--'+b+'--\r\n'
+                  body = text.encode()
+                  headers['Content-Type'] = 'multipart/form-data; boundary='+b
+              else:
+                  body = urllib.parse.urlencode(data).encode() if data is not None else None
+              with s.open(urllib.request.Request(base+path, data=body, headers=headers), timeout=20) as response:
+                  return response.geturl().split('/')[-1], response.read().decode(errors='replace')
+          def sql(query):
+              return subprocess.check_output(['mysql','-h127.0.0.1','-uroot','-N','-B','campus_workshop_db','-e',query], text=True).strip()
+          def check(label, condition):
+              assert condition, label
+              print('PASS:', label, flush=True)
+          pw = secrets.token_hex(12)
+          student, admin, org, other = (session() for _ in range(4))
+          details = dict(account_type='student',university_id='QA-001',full_name='QA Student',email='qa-student@example.com',major='Software Engineering',password=pw)
+          check('Student registration', call(student,'register.php',details)[0]=='login.php')
+          sid = int(sql("SELECT student_id FROM students WHERE university_id='QA-001'"))
+          check('Student persisted in MySQL', sid>0)
+          call(student,'register.php',details)
+          check('Duplicate student prevented',sql("SELECT COUNT(*) FROM students WHERE university_id='QA-001'")=='1')
+          check('Incorrect password rejected',call(student,'checklogin.php',dict(email=details['email'],password='incorrect',role='student'))[0]=='login.php')
+          def login(s,email,password,role):
+              return call(s,'checklogin.php',dict(email=email,password=password,role=role))[0]
+          check('Student login',login(student,details['email'],pw,'student')=='user_home.php')
+          check('Student blocked from admin dashboard',call(student,'admin_home.php')[0]=='login.php')
+          sql("UPDATE instructors SET password='"+pw+"' WHERE instructor_id=1")
+          check('Admin login',login(admin,'instructor1@example.com',pw,'admin')=='admin_home.php')
+          check('Organizer registration',call(org,'register.php',dict(account_type='organizer',full_name='QA Organizer',email='qa-organizer@example.com',specialty='Testing',password=pw))[0]=='login.php')
+          check('Organizer role persisted',sql("SELECT account_role FROM instructors WHERE email='qa-organizer@example.com'")=='organizer')
+          check('Organizer login',login(org,'qa-organizer@example.com',pw,'admin')=='admin_home.php')
+          date=(datetime.date.today()+datetime.timedelta(days=7)).isoformat()
+          def create(title, start, end, cap):
+              payload=dict(add='1',title=title,description='Synthetic QA test',category_id='1',instructor_id='1',workshop_date=date,start_time=start,end_time=end,location='QA Lab',capacity=str(cap))
+              check('Admin creates '+title,call(admin,'workshop_add.php',payload,True)[0]=='admin_home.php')
+              return int(sql("SELECT workshop_id FROM workshops WHERE title='"+title+"'"))
+          wid=create('QA Base','09:00','10:00',1)
+          overlap=create('QA Overlap','09:30','10:30',5)
+          def count(w):
+              return sql(f"SELECT COUNT(*) FROM registrations WHERE student_id={sid} AND workshop_id={w} AND status='Registered'")
+          call(student,'register_workshop.php',dict(workshop_id=wid))
+          check('Student booking persisted',count(wid)=='1')
+          call(student,'register_workshop.php',dict(workshop_id=wid))
+          check('Duplicate booking prevented',count(wid)=='1')
+          call(student,'register_workshop.php',dict(workshop_id=overlap))
+          check('Overlapping booking prevented',count(overlap)=='0')
+          call(other,'register.php',dict(details,university_id='QA-002',email='qa-other@example.com',full_name='QA Other'))
+          check('Second student login',login(other,'qa-other@example.com',pw,'student')=='user_home.php')
+          call(other,'register_workshop.php',dict(workshop_id=wid))
+          check('Full workshop capacity enforced',sql(f"SELECT COUNT(*) FROM registrations WHERE workshop_id={wid} AND status='Registered'")=='1')
+          rid=int(sql(f"SELECT registration_id FROM registrations WHERE workshop_id={wid} AND student_id={sid}"))
+          call(other,'cancel_registration.php',dict(registration_id=rid))
+          check('Cannot cancel another student booking',count(wid)=='1')
+          call(student,'logout.php')
+          student=session()
+          check('Saved login works in fresh session',login(student,details['email'],pw,'student')=='user_home.php')
+          check('Saved booking visible after new session','QA Base' in call(student,'user_home.php')[1])
+          call(student,'cancel_registration.php',dict(registration_id=rid))
+          check('Cancellation persisted',count(wid)=='0')
+          call(student,'register_workshop.php',dict(workshop_id=wid))
+          check('Rebooking after cancellation',count(wid)=='1')
+          call(student,'workshop_delete.php',dict(workshop_id=wid))
+          check('Student cannot delete workshop',sql(f"SELECT COUNT(*) FROM workshops WHERE workshop_id={wid}")=='1')
+          call(org,'workshop_delete.php',dict(workshop_id=wid))
+          check('Organizer cannot delete another owner workshop',sql(f"SELECT COUNT(*) FROM workshops WHERE workshop_id={wid}")=='1')
+          call(admin,'workshop_delete.php',dict(workshop_id=wid))
+          check('Admin deletion persisted',sql(f"SELECT COUNT(*) FROM workshops WHERE workshop_id={wid}")=='0')
+          check('Deleted workshop registrations cascade',sql(f"SELECT COUNT(*) FROM registrations WHERE workshop_id={wid}")=='0')
+          PY
+      - name: Server log on failure
+        if: failure()
+        run: tail -100 /tmp/campus-php.log || true
